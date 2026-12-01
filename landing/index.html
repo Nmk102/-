@@ -1,0 +1,635 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QUEST — Escape the House</title>
+<meta name="description" content="A small horror text quest made with Python and pygame. Wake up in a dark room and find a way out.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=VT323&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #070506;
+    --panel: #110c0c;
+    --panel-2: #1a1212;
+    --line: #2c1a1a;
+    --bone: #cdc4b0;
+    --dim: #8a7f76;
+    --blood: #aa1616;
+    --blood-hi: #eb3c32;
+    --green: #78aa82;
+    --green-hi: #9fe0ab;
+    --gold: #ffd24d;
+    --pixel: "VT323", "Courier New", monospace;
+    --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--bone);
+    font-family: var(--mono);
+    font-size: 16px;
+    line-height: 1.6;
+    overflow-x: hidden;
+  }
+  img.px { image-rendering: pixelated; image-rendering: crisp-edges; display: block; width: 100%; }
+  a { color: var(--blood-hi); }
+  .wrap { max-width: 1100px; margin: 0 auto; padding: 0 16px; }
+  h1, h2, h3 { font-family: var(--pixel); font-weight: 400; letter-spacing: 1px; margin: 0; }
+  h2 { font-size: clamp(36px, 6vw, 56px); line-height: 1; color: var(--bone); }
+  h2 .red { color: var(--blood-hi); }
+  h2 .grn { color: var(--green-hi); }
+  .kicker { font-family: var(--pixel); font-size: 22px; color: var(--blood-hi); letter-spacing: 3px; text-transform: uppercase; }
+  .lead { color: var(--dim); max-width: 640px; margin: 12px 0 0; }
+  section { padding: 96px 0; border-top: 1px solid var(--line); position: relative; }
+
+  /* -------- CRT overlay (whole page) -------- */
+  body::after {
+    content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 50;
+    background: repeating-linear-gradient(to bottom, rgba(0,0,0,.18) 0 1px, transparent 1px 3px);
+    mix-blend-mode: multiply;
+  }
+
+  /* -------- nav -------- */
+  nav {
+    position: sticky; top: 0; z-index: 40;
+    background: rgba(7,5,6,.85); backdrop-filter: blur(6px);
+    border-bottom: 1px solid var(--line);
+  }
+  nav .wrap { display: flex; align-items: center; justify-content: space-between; height: 56px; gap: 16px; }
+  nav .logo { font-family: var(--pixel); font-size: 30px; color: var(--blood-hi); text-decoration: none; letter-spacing: 3px; }
+  nav ul { list-style: none; display: flex; gap: 22px; margin: 0; padding: 0; }
+  nav ul a { color: var(--dim); text-decoration: none; font-size: 14px; }
+  nav ul a:hover { color: var(--bone); }
+  @media (max-width: 720px) { nav ul { display: none; } }
+
+  .btn {
+    display: inline-flex; align-items: center; gap: 10px;
+    font-family: var(--pixel); font-size: 24px; letter-spacing: 1px;
+    padding: 8px 20px; border: 2px solid var(--blood); color: var(--bone);
+    background: rgba(170,22,22,.15); text-decoration: none; cursor: pointer;
+    transition: background .15s, color .15s, transform .15s;
+  }
+  .btn:hover { background: var(--blood); color: #fff; transform: translateY(-2px); }
+  .btn.ghost { border-color: var(--line); background: transparent; color: var(--dim); }
+  .btn.ghost:hover { border-color: var(--bone); color: var(--bone); background: transparent; }
+
+  /* -------- hero -------- */
+  .hero { position: relative; min-height: calc(100vh - 56px); display: flex; align-items: center; overflow: hidden; border: 0; padding: 64px 0; }
+  .hero-bg { position: absolute; inset: 0; z-index: 0; }
+  .hero-bg img { width: 100%; height: 100%; object-fit: cover; filter: brightness(.75) saturate(.9); animation: breathe 6s ease-in-out infinite; }
+  .hero-bg::after {
+    content: ""; position: absolute; inset: 0;
+    background:
+      radial-gradient(ellipse at 50% 45%, transparent 20%, rgba(7,5,6,.75) 70%, var(--bg) 100%),
+      linear-gradient(to bottom, transparent 60%, var(--bg));
+  }
+  @keyframes breathe { 0%,100% { filter: brightness(.7) } 50% { filter: brightness(.9) } 93% { filter: brightness(.85) } 94% { filter: brightness(.35) } 95% { filter: brightness(.85) } }
+  .hero .wrap { position: relative; z-index: 1; width: 100%; }
+  .title {
+    font-family: var(--pixel); font-size: clamp(96px, 22vw, 220px); line-height: .85; margin: 8px 0 8px;
+    color: var(--blood-hi); position: relative; display: inline-block;
+    text-shadow: 0 0 30px rgba(235,60,50,.35);
+  }
+  .title::before, .title::after {
+    content: attr(data-text); position: absolute; left: 0; top: 0; width: 100%; overflow: hidden;
+  }
+  .title::before { color: #0a6a8a; left: -4px; mix-blend-mode: screen; animation: glitch-a 3.2s infinite steps(1); }
+  .title::after  { color: var(--blood-hi); left: 3px; animation: glitch-b 2.7s infinite steps(1); }
+  @keyframes glitch-a {
+    0%,86%,100% { clip-path: inset(100% 0 0 0); }
+    87% { clip-path: inset(10% 0 70% 0); transform: translateX(-6px); }
+    89% { clip-path: inset(55% 0 20% 0); transform: translateX(5px); }
+    91% { clip-path: inset(30% 0 50% 0); transform: translateX(-3px); }
+  }
+  @keyframes glitch-b {
+    0%,80%,100% { clip-path: inset(100% 0 0 0); }
+    81% { clip-path: inset(70% 0 5% 0); transform: translateX(8px); }
+    83% { clip-path: inset(20% 0 65% 0); transform: translateX(-8px); }
+  }
+  .tagline { font-family: var(--pixel); font-size: clamp(26px, 4vw, 38px); color: var(--bone); margin: 0 0 8px; }
+  .hero p.sub { color: var(--dim); max-width: 520px; margin: 0 0 28px; }
+  .hero .cta { display: flex; flex-wrap: wrap; gap: 14px; }
+  .stats { display: flex; flex-wrap: wrap; gap: 36px; margin-top: 56px; }
+  .stat b { display: block; font-family: var(--pixel); font-size: 52px; line-height: 1; font-weight: 400; }
+  .stat span { font-size: 13px; color: var(--dim); text-transform: uppercase; letter-spacing: 2px; }
+  .stat.r b { color: var(--blood-hi); }
+  .stat.g b { color: var(--green-hi); }
+
+  /* -------- about cards -------- */
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-top: 40px; }
+  @media (max-width: 860px) { .grid3 { grid-template-columns: 1fr; } }
+  .card { background: var(--panel); border: 1px solid var(--line); padding: 22px; }
+  .card h3 { font-size: 30px; color: var(--bone); margin-bottom: 6px; }
+  .card p { margin: 0; color: var(--dim); font-size: 15px; }
+  .card .ico { font-family: var(--pixel); font-size: 26px; color: var(--blood-hi); margin-bottom: 8px; }
+
+  .gallery { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin-top: 28px; }
+  .gallery img { aspect-ratio: 8/3; object-fit: cover; filter: grayscale(.4) brightness(.8); transition: filter .2s, transform .2s; }
+  .gallery img:hover { filter: none; transform: scale(1.04); position: relative; z-index: 2; }
+  @media (max-width: 720px) { .gallery { grid-template-columns: repeat(3, 1fr); } }
+
+  /* -------- playable demo -------- */
+  .play-grid { display: grid; grid-template-columns: 1.4fr 1fr; gap: 28px; align-items: start; margin-top: 40px; }
+  @media (max-width: 900px) { .play-grid { grid-template-columns: 1fr; } }
+  .screen {
+    background: #000; border: 2px solid #2a0c0c; box-shadow: 0 0 0 6px #0d0808, 0 0 60px rgba(170,22,22,.18);
+    position: relative; overflow: hidden;
+  }
+  .screen .pic { position: relative; border-bottom: 2px solid #280808; }
+  .screen .pic img { aspect-ratio: 8/3; transition: filter .25s; }
+  .screen .pic::after {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: radial-gradient(ellipse at center, transparent 50%, rgba(0,0,0,.7));
+  }
+  .screen.flash .pic img { animation: flash .5s ease-out; }
+  .screen.dead .pic img { animation: deadflash .6s ease-out; }
+  @keyframes flash { from { filter: brightness(0); } to { filter: brightness(1); } }
+  @keyframes deadflash { 0% { filter: brightness(2) sepia(1) hue-rotate(-50deg) saturate(6); } 100% { filter: none; } }
+  .banner {
+    position: absolute; inset: 0; display: none; align-items: center; justify-content: center;
+    background: rgba(0,0,0,.45); font-family: var(--pixel); font-size: clamp(40px, 8vw, 72px); z-index: 2;
+  }
+  .banner.show { display: flex; }
+  .banner.lose { color: var(--blood-hi); text-shadow: -3px 0 #0a5a78; }
+  .banner.win { color: var(--green-hi); }
+  .screen .body { padding: 16px 18px 18px; min-height: 260px; }
+  .screen .row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+  .screen .rtitle { font-family: var(--pixel); font-size: 34px; color: var(--blood); text-transform: uppercase; line-height: 1; }
+  .screen .rtitle.win { color: var(--green-hi); }
+  .screen .rtitle.lose { color: var(--blood-hi); }
+  .screen .step { font-family: var(--pixel); font-size: 20px; color: var(--dim); }
+  .screen .txt { min-height: 52px; margin: 10px 0 14px; font-size: 15px; }
+  .screen .txt .cur { display: inline-block; width: 8px; background: var(--bone); animation: blink 1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+  .choices { list-style: none; margin: 0; padding: 0; }
+  .choices button {
+    display: flex; gap: 12px; width: 100%; text-align: left; font: inherit; font-size: 15px; color: var(--bone);
+    background: transparent; border: 0; border-left: 2px solid transparent; padding: 6px 10px; cursor: pointer;
+  }
+  .choices button:hover, .choices button:focus-visible { background: #260606; border-left-color: var(--blood); color: var(--blood-hi); outline: none; }
+  .choices button .n { color: var(--dim); }
+  .side h3 { font-size: 28px; margin-bottom: 8px; }
+  .side ol { padding-left: 20px; margin: 0 0 20px; color: var(--dim); font-size: 15px; }
+  .trail { display: flex; flex-wrap: wrap; gap: 6px; }
+  .trail span { font-size: 12px; padding: 2px 8px; border: 1px solid var(--line); color: var(--dim); }
+  .trail span.win { border-color: var(--green); color: var(--green-hi); }
+  .trail span.lose { border-color: var(--blood); color: var(--blood-hi); }
+  .side .found { margin-top: 20px; font-size: 14px; color: var(--dim); }
+  .side .found b { color: var(--bone); }
+  kbd { font-family: var(--mono); font-size: 12px; border: 1px solid var(--line); padding: 1px 6px; background: var(--panel-2); }
+
+  /* -------- routes -------- */
+  .route { margin-top: 40px; background: var(--panel); border: 1px solid #1f3a25; }
+  .route-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 20px; align-items: baseline; padding: 18px 20px; border-bottom: 1px solid #1f3a25; }
+  .route-head h3 { font-size: 34px; color: var(--green-hi); }
+  .route-head h3 small { font-size: 22px; color: var(--dim); margin-left: 10px; }
+  .route-head p { margin: 0; color: var(--dim); font-size: 14px; max-width: 520px; }
+  .route-steps { display: flex; gap: 0; overflow-x: auto; padding: 20px; scrollbar-color: var(--line) transparent; }
+  .rstep { flex: 0 0 170px; }
+  .rstep img { aspect-ratio: 8/3; border: 1px solid var(--line); }
+  .rstep .nm { font-family: var(--pixel); font-size: 22px; line-height: 1.1; margin-top: 6px; }
+  .rstep.end img { border-color: var(--green); box-shadow: 0 0 18px rgba(120,170,130,.35); }
+  .rstep.end .nm { color: var(--green-hi); }
+  .rarrow { flex: 0 0 120px; display: flex; flex-direction: column; justify-content: flex-start; padding: 14px 8px 0; }
+  .rarrow .ln { height: 2px; background: linear-gradient(90deg, var(--green), var(--green-hi)); position: relative; }
+  .rarrow .ln::after { content: ""; position: absolute; right: -2px; top: -4px; border: 5px solid transparent; border-left: 7px solid var(--green-hi); border-right: 0; }
+  .rarrow .lbl { font-size: 12px; color: var(--bone); margin-top: 6px; line-height: 1.35; }
+  .tip { margin-top: 28px; padding: 14px 18px; border-left: 3px solid var(--gold); background: rgba(255,210,77,.06); color: var(--bone); font-size: 15px; }
+  .tip b { color: var(--gold); font-weight: 600; }
+
+  /* -------- deaths -------- */
+  .deaths { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-top: 40px; }
+  @media (max-width: 980px) { .deaths { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 520px) { .deaths { grid-template-columns: 1fr; } }
+  .death { background: var(--panel); border: 1px solid var(--line); display: flex; flex-direction: column; transition: border-color .2s, transform .2s; }
+  .death:hover { border-color: var(--blood); transform: translateY(-3px); }
+  .death .pic { position: relative; }
+  .death img { aspect-ratio: 8/3; filter: grayscale(.3); }
+  .death:hover img { filter: none; }
+  .death .pic span { position: absolute; left: 8px; top: 6px; font-family: var(--pixel); font-size: 18px; color: var(--blood-hi); background: rgba(0,0,0,.6); padding: 0 6px; }
+  .death .in { padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 8px; flex: 1; }
+  .death h3 { font-size: 28px; color: var(--blood-hi); line-height: 1; }
+  .death q { color: var(--dim); font-size: 13px; font-style: italic; quotes: "“" "”"; }
+  .death .how { margin-top: auto; font-size: 12px; color: var(--bone); border-top: 1px dashed var(--line); padding-top: 8px; }
+  .death .how em { color: var(--blood-hi); font-style: normal; }
+
+  /* -------- map -------- */
+  .map-ctrl { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 28px; }
+  .map-ctrl button { font-family: var(--pixel); font-size: 20px; padding: 4px 14px; background: transparent; color: var(--dim); border: 1px solid var(--line); cursor: pointer; }
+  .map-ctrl button.on { color: var(--bg); background: var(--green-hi); border-color: var(--green-hi); }
+  .map-ctrl button[data-r="all"].on { background: var(--bone); border-color: var(--bone); }
+  .map-box { margin-top: 18px; background: var(--panel); border: 1px solid var(--line); overflow-x: auto; }
+  .map-box svg { display: block; min-width: 900px; width: 100%; height: auto; }
+  .map-box .node rect { stroke-width: 1.5; transition: opacity .25s; }
+  .map-box .node text { font-family: var(--mono); font-size: 11px; pointer-events: none; }
+  .map-box .edge { fill: none; stroke: #3a2a2a; stroke-width: 1.3; transition: stroke .25s, opacity .25s; }
+  .map-box.focus .edge { opacity: .15; }
+  .map-box.focus .node { opacity: .25; }
+  .map-box.focus .edge.hl { opacity: 1; stroke: var(--green-hi); stroke-width: 2.5; }
+  .map-box.focus .node.hl { opacity: 1; }
+  .legend { display: flex; flex-wrap: wrap; gap: 18px; margin-top: 12px; font-size: 13px; color: var(--dim); }
+  .legend i { display: inline-block; width: 12px; height: 12px; margin-right: 6px; vertical-align: -1px; border: 1px solid; }
+
+  /* -------- run -------- */
+  .run-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; margin-top: 40px; }
+  @media (max-width: 860px) { .run-grid { grid-template-columns: 1fr; } }
+  pre {
+    margin: 0; background: #000; border: 1px solid var(--line); padding: 18px; font-size: 14px; color: var(--bone);
+    overflow-x: auto; line-height: 1.7;
+  }
+  pre .c { color: var(--dim); }
+  pre .p { color: var(--blood-hi); }
+  .files { list-style: none; padding: 0; margin: 0; }
+  .files li { padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 15px; color: var(--dim); }
+  .files code { color: var(--bone); background: var(--panel-2); padding: 1px 6px; margin-right: 8px; }
+
+  footer { padding: 48px 0 64px; border-top: 1px solid var(--line); color: var(--dim); font-size: 14px; }
+  footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; }
+  footer .logo { font-family: var(--pixel); font-size: 30px; color: var(--blood-hi); }
+
+  .reveal { opacity: 0; transform: translateY(24px); transition: opacity .7s, transform .7s; }
+  .reveal.in { opacity: 1; transform: none; }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+    .reveal { opacity: 1; transform: none; }
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="wrap">
+    <a class="logo" href="#top">QUEST</a>
+    <ul>
+      <li><a href="#about">About</a></li>
+      <li><a href="#play">Play</a></li>
+      <li><a href="#win">How to win</a></li>
+      <li><a href="#lose">How to lose</a></li>
+      <li><a href="#map">Map</a></li>
+      <li><a href="#run">Run it</a></li>
+    </ul>
+  </div>
+</nav>
+
+<!-- ============ HERO ============ -->
+<header class="hero" id="top">
+  <div class="hero-bg"><img class="px" src="../images/dark_room.png" alt=""></div>
+  <div class="wrap">
+    <div class="kicker">A small horror text quest</div>
+    <h1 class="title" data-text="QUEST">QUEST</h1>
+    <p class="tagline">You wake up in a dark room. Something moves in the corner.</p>
+    <p class="sub">Every choice takes you to a new room. Some rooms lead to freedom. Most of them do not. Can you find the way out?</p>
+    <div class="cta">
+      <a class="btn" href="#play">▶ Play in browser</a>
+      <a class="btn ghost" href="#win">Show me the way out</a>
+    </div>
+    <div class="stats">
+      <div class="stat"><b id="s-rooms">30</b><span>rooms</span></div>
+      <div class="stat g"><b id="s-wins">2</b><span>happy endings</span></div>
+      <div class="stat r"><b id="s-deaths">8</b><span>ways to die</span></div>
+      <div class="stat"><b id="s-short">4</b><span>steps to the fastest escape</span></div>
+    </div>
+  </div>
+</header>
+
+<!-- ============ ABOUT ============ -->
+<section id="about">
+  <div class="wrap reveal">
+    <div class="kicker">About the game</div>
+    <h2>Read. Choose. <span class="red">Survive.</span></h2>
+    <p class="lead">QUEST is a text adventure. You read a short story, then you pick what to do next. It is easy to play, but it is not easy to win.</p>
+    <div class="grid3">
+      <div class="card">
+        <div class="ico">[ 01 ]</div>
+        <h3>Simple choices</h3>
+        <p>Every room has a picture, a few lines of text and 2–5 options. Use the mouse, the arrow keys or the number keys.</p>
+      </div>
+      <div class="card">
+        <div class="ico">[ 02 ]</div>
+        <h3>Retro look</h3>
+        <p>All pictures are small 3D scenes made by a tiny ray tracer written in Python. Then the game adds film grain, scanlines and glitch effects.</p>
+      </div>
+      <div class="card">
+        <div class="ico">[ 03 ]</div>
+        <h3>Many endings</h3>
+        <p>There are two good endings and eight bad ones. One wrong step and the house wins. Press <b>Restart</b> and try again.</p>
+      </div>
+    </div>
+    <div class="gallery" id="gallery"></div>
+  </div>
+</section>
+
+<!-- ============ PLAY ============ -->
+<section id="play">
+  <div class="wrap reveal">
+    <div class="kicker">Try it now</div>
+    <h2>Play the <span class="red">demo</span></h2>
+    <p class="lead">This is the same story as in the real game, with the same rooms and pictures. The full version runs in Python with pygame.</p>
+    <div class="play-grid">
+      <div class="screen" id="screen">
+        <div class="pic">
+          <img class="px" id="g-img" src="../images/dark_room.png" alt="">
+          <div class="banner" id="g-banner"></div>
+        </div>
+        <div class="body">
+          <div class="row">
+            <div class="rtitle" id="g-title">Dark Room</div>
+            <div class="step" id="g-step">ROOM 01</div>
+          </div>
+          <p class="txt" id="g-text"></p>
+          <ul class="choices" id="g-choices"></ul>
+        </div>
+      </div>
+      <div class="side">
+        <h3>How to play</h3>
+        <ol>
+          <li>Read the text under the picture.</li>
+          <li>Click an option, or press <kbd>1</kbd>–<kbd>5</kbd>.</li>
+          <li>Find a way out of the house alive.</li>
+        </ol>
+        <h3>Your path</h3>
+        <div class="trail" id="g-trail"></div>
+        <p class="found">Endings you found: <b id="g-found">0</b> / <span id="g-total">10</span></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ WIN ============ -->
+<section id="win">
+  <div class="wrap reveal">
+    <div class="kicker" style="color:var(--green-hi)">Spoilers!</div>
+    <h2>How to reach <span class="grn">victory</span></h2>
+    <p class="lead">There are three routes out of the house. Two of them end with you running into the morning light. One ends with the police at the door.</p>
+    <div id="routes"></div>
+    <div class="tip"><b>Tip:</b> the note in the Light Room says “Do not trust the mirror”. That is true: if you <i>touch</i> the mirror, you lose. But if you <i>break</i> it, you find a secret tunnel.</div>
+  </div>
+</section>
+
+<!-- ============ LOSE ============ -->
+<section id="lose">
+  <div class="wrap reveal">
+    <div class="kicker">Don't do this</div>
+    <h2>How to <span class="red">lose</span></h2>
+    <p class="lead">Here are all eight bad endings and the fastest way to get each one. Each card shows the choices you make, starting from the Dark Room.</p>
+    <div class="deaths" id="deaths"></div>
+  </div>
+</section>
+
+<!-- ============ MAP ============ -->
+<section id="map">
+  <div class="wrap reveal">
+    <div class="kicker">The whole house</div>
+    <h2>Story <span class="red">map</span></h2>
+    <p class="lead">Each box is a room, each line is a choice. Click a route to light it up.</p>
+    <div class="map-ctrl" id="map-ctrl"><button data-r="all" class="on">All rooms</button></div>
+    <div class="map-box" id="map-box"></div>
+    <div class="legend">
+      <span><i style="border-color:var(--gold);background:#1a1212"></i>start</span>
+      <span><i style="border-color:#5a4848;background:#1a1212"></i>room</span>
+      <span><i style="border-color:var(--green-hi);background:#16301c"></i>victory</span>
+      <span><i style="border-color:var(--blood-hi);background:#3a0c0c"></i>game over</span>
+    </div>
+  </div>
+</section>
+
+<!-- ============ RUN ============ -->
+<section id="run">
+  <div class="wrap reveal">
+    <div class="kicker">Get the game</div>
+    <h2>Run it on your <span class="red">computer</span></h2>
+    <p class="lead">You need Python 3.10 or newer. The game uses only one library: pygame.</p>
+    <div class="run-grid">
+<pre><span class="c"># 1. install pygame</span>
+<span class="p">$</span> pip install -r requirements.txt
+
+<span class="c"># 2. start the game</span>
+<span class="p">$</span> python main.py
+
+<span class="c"># 3. (optional) open the story graph</span>
+<span class="p">$</span> python viz.py</pre>
+      <ul class="files">
+        <li><code>main.py</code>the game window, effects and controls</li>
+        <li><code>data.py</code>all rooms, texts and choices</li>
+        <li><code>viz.py</code>draws the story graph to graph.html</li>
+        <li><code>tools/render_rooms.py</code>the ray tracer that makes the pictures</li>
+        <li><code>images/</code>30 room pictures, 320×120 pixels</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span class="logo">QUEST</span>
+    <span>Made with Python, pygame and a lot of darkness.</span>
+  </div>
+</footer>
+
+<script src="data.js"></script>
+<script>
+(() => {
+  const G = window.GAME, START = window.START;
+  const img = id => "../" + G[id].image;
+  const isEnd = id => G[id].status !== "active";
+  const esc = s => s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+  // shortest path from START to every room: list of {room, choice}
+  const paths = { [START]: [] };
+  const queue = [START];
+  while (queue.length) {
+    const cur = queue.shift();
+    for (const ch of G[cur].choices) {
+      if (!(ch.next in paths)) {
+        paths[ch.next] = [...paths[cur], { from: cur, text: ch.text, to: ch.next }];
+        queue.push(ch.next);
+      }
+    }
+  }
+  const choiceText = (a, b) => (G[a].choices.find(c => c.next === b) || {}).text || "";
+
+  const wins = Object.keys(G).filter(k => G[k].status === "victory");
+  const deaths = Object.keys(G).filter(k => G[k].status === "game_over");
+
+  // ---------- stats ----------
+  document.getElementById("s-rooms").textContent = Object.keys(G).length;
+  document.getElementById("s-wins").textContent = wins.length;
+  document.getElementById("s-deaths").textContent = deaths.length;
+  document.getElementById("s-short").textContent = Math.min(...wins.map(w => paths[w].length));
+  document.getElementById("g-total").textContent = wins.length + deaths.length;
+
+  // ---------- gallery ----------
+  const galleryRooms = ["hallway", "mirror_room", "kitchen", "attic", "basement", "tunnel", "stairs", "radio", "furnace", "secret_passage", "lever", "rescue"];
+  document.getElementById("gallery").innerHTML = galleryRooms.filter(r => G[r])
+    .map(r => `<img class="px" src="${img(r)}" alt="${esc(G[r].title)}" title="${esc(G[r].title)}" loading="lazy">`).join("");
+
+  // ---------- victory routes ----------
+  const ROUTES = [
+    { id: "radio", name: "The Radio", note: "The fastest way. Climb to the attic and call for help.",
+      rooms: ["dark_room", "hallway", "attic", "radio", "rescue"] },
+    { id: "key", name: "The Key", note: "Be brave: take the key, and do not turn around when something growls.",
+      rooms: ["dark_room", "under_bed", "key_taken", "basement_door", "basement", "furnace", "lever", "escape"] },
+    { id: "mirror", name: "The Mirror", note: "No key? Break the mirror and crawl through the secret tunnel to the basement.",
+      rooms: ["dark_room", "hallway", "mirror_room", "secret_passage", "tunnel", "basement", "furnace", "lever", "escape"] },
+  ].filter(r => r.rooms.every(x => G[x]));
+
+  document.getElementById("routes").innerHTML = ROUTES.map(r => {
+    let html = "";
+    r.rooms.forEach((room, i) => {
+      if (i > 0) html += `<div class="rarrow"><div class="ln"></div><div class="lbl">${esc(choiceText(r.rooms[i - 1], room))}</div></div>`;
+      html += `<div class="rstep${i === r.rooms.length - 1 ? " end" : ""}">
+        <img class="px" src="${img(room)}" alt="" loading="lazy"><div class="nm">${esc(G[room].title)}</div></div>`;
+    });
+    const end = r.rooms[r.rooms.length - 1];
+    return `<div class="route">
+      <div class="route-head"><h3>${r.name}<small>${r.rooms.length - 1} steps</small></h3>
+        <p>${r.note} <br><i>“${esc(G[end].prompt)}”</i></p></div>
+      <div class="route-steps">${html}</div></div>`;
+  }).join("");
+
+  // ---------- deaths ----------
+  document.getElementById("deaths").innerHTML = deaths
+    .sort((a, b) => paths[a].length - paths[b].length)
+    .map(d => {
+      const p = paths[d] || [];
+      const how = p.map((s, i) => i === p.length - 1 ? `<em>${esc(s.text)}</em>` : esc(s.text)).join(" → ");
+      return `<article class="death">
+        <div class="pic"><img class="px" src="${img(d)}" alt="" loading="lazy"><span>${p.length} step${p.length === 1 ? "" : "s"}</span></div>
+        <div class="in"><h3>${esc(G[d].title)}</h3><q>${esc(G[d].prompt)}</q>
+        <div class="how">${how}</div></div></article>`;
+    }).join("");
+
+  // ---------- map ----------
+  (function drawMap() {
+    const depth = {};
+    for (const k in paths) depth[k] = paths[k].length;
+    const maxD = Math.max(...Object.values(depth));
+    for (const k in G) if (!(k in depth)) depth[k] = maxD + 1;
+    const layers = {};
+    for (const k in G) (layers[depth[k]] ||= []).push(k);
+    const rows = Math.max(...Object.values(layers).map(l => l.length));
+    const cols = Object.keys(layers).length;
+    const W = 130, H = 32, XG = 155, YG = 46, PAD = 20;
+    const width = PAD * 2 + (cols - 1) * XG + W, height = PAD * 2 + (rows - 1) * YG + H;
+    const pos = {};
+    for (const d in layers) {
+      const list = layers[d], off = (rows - list.length) * YG / 2;
+      list.forEach((k, i) => pos[k] = { x: PAD + d * XG, y: PAD + off + i * YG });
+    }
+    let edges = "", nodes = "";
+    for (const a in G) for (const ch of G[a].choices) {
+      const b = ch.next, p = pos[a], q = pos[b];
+      let d;
+      if (p.x < q.x) {
+        const x1 = p.x + W, y1 = p.y + H / 2, x2 = q.x, y2 = q.y + H / 2, mx = (x1 + x2) / 2;
+        d = `M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}`;
+      } else {
+        // backward link: arc above
+        const x1 = p.x + W / 2, y1 = p.y, x2 = q.x + W / 2, y2 = q.y, top = Math.min(y1, y2) - 26;
+        d = `M${x1},${y1} C${x1},${top} ${x2},${top} ${x2},${y2}`;
+      }
+      edges += `<path class="edge" data-e="${a}>${b}" d="${d}"/>`;
+    }
+    for (const k in G) {
+      const s = G[k].status, { x, y } = pos[k];
+      const fill = s === "victory" ? "#16301c" : s === "game_over" ? "#3a0c0c" : "#1a1212";
+      const stroke = k === START ? "#ffd24d" : s === "victory" ? "#9fe0ab" : s === "game_over" ? "#eb3c32" : "#5a4848";
+      const color = s === "victory" ? "#9fe0ab" : s === "game_over" ? "#ff8a80" : "#cdc4b0";
+      nodes += `<g class="node" data-n="${k}"><title>${esc(G[k].prompt)}</title>
+        <rect x="${x}" y="${y}" width="${W}" height="${H}" rx="3" fill="${fill}" stroke="${stroke}" stroke-width="${k === START ? 2.5 : 1.5}"/>
+        <text x="${x + W / 2}" y="${y + H / 2 + 4}" text-anchor="middle" fill="${color}">${esc(G[k].title)}</text></g>`;
+    }
+    const box = document.getElementById("map-box");
+    box.innerHTML = `<svg viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg">${edges}${nodes}</svg>`;
+
+    const ctrl = document.getElementById("map-ctrl");
+    ROUTES.forEach(r => ctrl.insertAdjacentHTML("beforeend", `<button data-r="${r.id}">${r.name}</button>`));
+    ctrl.addEventListener("click", e => {
+      const btn = e.target.closest("button"); if (!btn) return;
+      ctrl.querySelectorAll("button").forEach(b => b.classList.toggle("on", b === btn));
+      box.querySelectorAll(".hl").forEach(el => el.classList.remove("hl"));
+      const r = ROUTES.find(x => x.id === btn.dataset.r);
+      box.classList.toggle("focus", !!r);
+      if (!r) return;
+      r.rooms.forEach((room, i) => {
+        box.querySelector(`[data-n="${room}"]`).classList.add("hl");
+        if (i) box.querySelector(`[data-e="${r.rooms[i - 1]}>${room}"]`)?.classList.add("hl");
+      });
+    });
+  })();
+
+  // ---------- playable demo ----------
+  const el = id => document.getElementById(id);
+  const screen = el("screen");
+  const found = new Set();
+  let room, trail, typing = null;
+
+  function go(id) {
+    room = id; trail.push(id);
+    const st = G[id], end = isEnd(id);
+    screen.classList.remove("flash", "dead"); void screen.offsetWidth;
+    screen.classList.add(st.status === "game_over" ? "dead" : "flash");
+    el("g-img").src = img(id);
+    el("g-title").textContent = st.title;
+    el("g-title").className = "rtitle" + (st.status === "victory" ? " win" : st.status === "game_over" ? " lose" : "");
+    el("g-step").textContent = "ROOM " + String(trail.length).padStart(2, "0");
+    const banner = el("g-banner");
+    banner.className = "banner" + (end ? " show " + (st.status === "victory" ? "win" : "lose") : "");
+    banner.textContent = st.status === "victory" ? "YOU ESCAPED" : "YOU DIED";
+    if (end) { found.add(id); el("g-found").textContent = found.size; }
+    el("g-trail").innerHTML = trail.map(r => {
+      const c = G[r].status === "victory" ? "win" : G[r].status === "game_over" ? "lose" : "";
+      return `<span class="${c}">${esc(G[r].title)}</span>`;
+    }).join("");
+    el("g-choices").innerHTML = "";
+    type(st.prompt, () => showChoices(end ? [["Restart", restart]] : st.choices.map(c => [c.text, () => go(c.next)])));
+  }
+
+  function type(text, done) {
+    clearInterval(typing);
+    const box = el("g-text");
+    let i = 0;
+    const finish = () => { clearInterval(typing); typing = null; box.textContent = text; done(); };
+    box._skip = finish;
+    typing = setInterval(() => {
+      i += 2;
+      if (i >= text.length) return finish();
+      box.innerHTML = esc(text.slice(0, i)) + '<span class="cur">&nbsp;</span>';
+    }, 22);
+  }
+
+  let actions = [];
+  function showChoices(list) {
+    actions = list.map(x => x[1]);
+    el("g-choices").innerHTML = list.map(([t], i) =>
+      `<li><button data-i="${i}"><span class="n">${i + 1}.</span>${esc(t)}</button></li>`).join("");
+  }
+  el("g-choices").addEventListener("click", e => {
+    const b = e.target.closest("button"); if (b) actions[+b.dataset.i]();
+  });
+  screen.addEventListener("click", e => { if (typing && !e.target.closest("button")) el("g-text")._skip(); });
+
+  function restart() { trail = []; go(START); }
+
+  // number keys work while the demo is on screen
+  let demoVisible = false;
+  new IntersectionObserver(es => es.forEach(e => demoVisible = e.isIntersecting), { threshold: .4 }).observe(screen);
+  document.addEventListener("keydown", e => {
+    if (!demoVisible || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (typing && (e.key === " " || e.key === "Enter")) { e.preventDefault(); el("g-text")._skip(); return; }
+    const n = parseInt(e.key, 10);
+    if (n >= 1 && n <= actions.length && !typing) actions[n - 1]();
+  });
+
+  restart();
+
+  // ---------- reveal on scroll ----------
+  const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { threshold: .08 });
+  document.querySelectorAll(".reveal").forEach(n => io.observe(n));
+})();
+</script>
+</body>
+</html>
